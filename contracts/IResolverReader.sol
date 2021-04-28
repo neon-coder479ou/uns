@@ -2,9 +2,6 @@
 
 pragma solidity ^0.8.0;
 
-import './util/ITokenBasedNonce.sol';
-import './util/IRegistryProvider.sol';
-
 interface IResolverReader {
     /**
      * @dev Function to get record.
