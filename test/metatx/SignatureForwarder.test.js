@@ -1,24 +1,17 @@
 const { ethers } = require('hardhat');
 const { expect } = require('chai');
 
-const { sign } = require('../helpers/metatx');
+const { buildExecuteFunc } = require('../helpers/metatx');
 const { TLD } = require('../helpers/constants');
 
 describe('SignatureForwarder', () => {
   let SignatureForwarder, CNSRegistry, MintingController, SignatureController;
   let forwarder, registry, mintingController, signatureController;
-  let signers, owner, receiver;
+  let signers, owner, receiver, buildExecuteParams;
 
   const mintDomain = async (label, owner) => {
     await mintingController.mintSLD(owner, label);
     return await registry.childIdOf(TLD.CRYPTO, label);
-  };
-
-  const buildExecuteParams = async (selector, params, from, tokenId) => {
-    const data = registry.interface.encodeFunctionData(selector, params);
-    const nonce = await forwarder.nonceOf(tokenId);
-    const signature = await sign(data, signatureController.address, nonce, from);
-    return { req: { from: from.address, nonce, tokenId, data }, signature };
   };
 
   const buildTransfer = async (from, toAddress, tokenId) => {
@@ -28,11 +21,6 @@ describe('SignatureForwarder', () => {
       from,
       tokenId,
     );
-  };
-
-  const executeTransfer = async (from, toAddress, tokenId) => {
-    const { req, signature } = await buildTransfer(from, toAddress, tokenId);
-    return await forwarder.execute(req, signature);
   };
 
   before(async () => {
@@ -53,6 +41,8 @@ describe('SignatureForwarder', () => {
 
     forwarder = await SignatureForwarder.deploy();
     await forwarder.initialize(signatureController.address);
+
+    buildExecuteParams = buildExecuteFunc(registry.interface, signatureController.address, forwarder);
   });
 
   it('should verify & execute correctly', async () => {
@@ -74,7 +64,8 @@ describe('SignatureForwarder', () => {
       expect(nonceF).to.be.equal(0);
       expect(nonceF).to.be.equal(nonceS);
 
-      await executeTransfer(owner, receiver.address, tokenId);
+      const { req, signature } = await buildTransfer(owner, receiver.address, tokenId);
+      await forwarder.execute(req, signature);
 
       nonceF = await forwarder.nonceOf(tokenId);
       nonceS = await signatureController.nonceOf(tokenId);
@@ -93,14 +84,11 @@ describe('SignatureForwarder', () => {
 
     it('should fail verification when unknown function call', async () => {
       const tokenId = await mintDomain('test_foo_13', owner.address);
-
-      const data = registry.interface.encodeFunctionData(
+      const { req, signature } = await buildExecuteParams(
         'setOwner(address,uint256)',
         [receiver.address, tokenId],
+        owner, tokenId,
       );
-      const nonce = await forwarder.nonceOf(tokenId);
-      const signature = await sign(data, signatureController.address, nonce, owner);
-      const req = { from: owner.address, nonce, tokenId, data };
 
       expect(await forwarder.verify(req, signature)).to.be.equal(false);
     });
