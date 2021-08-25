@@ -26,13 +26,6 @@ abstract contract MinterRole is OwnableUpgradeable, AccessControlUpgradeable {
         _setupRole(DEFAULT_ADMIN_ROLE, _msgSender());
     }
 
-    /**
-     * @dev [TEMP] Function initialize default admin role.
-     */
-    function initAdmin() public onlyOwner {
-        _setupRole(DEFAULT_ADMIN_ROLE, _msgSender());
-    }
-
     function transferOwnership(address newOwner) public override virtual onlyOwner {
         super.transferOwnership(newOwner);
         _setupRole(DEFAULT_ADMIN_ROLE, newOwner);

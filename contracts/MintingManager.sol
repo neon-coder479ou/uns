@@ -20,9 +20,9 @@ import './roles/MinterRole.sol';
  * @title MintingManager
  * @dev Defines the functions for distribution of Second Level Domains (SLD)s.
  */
-contract MintingManager is Initializable, ContextUpgradeable, OwnableUpgradeable, MinterRole, Relayer, IMintingManager {
+contract MintingManager is Initializable, ContextUpgradeable, MinterRole, Relayer, IMintingManager {
     string public constant NAME = 'UNS: Minting Manager';
-    string public constant VERSION = '0.1.1';
+    string public constant VERSION = '0.2.0';
 
     IUNSRegistry public unsRegistry;
     IMintingController public cnsMintingController;
@@ -99,10 +99,6 @@ contract MintingManager is Initializable, ContextUpgradeable, OwnableUpgradeable
                 unsRegistry.mint(address(0xdead), namehash, tlds[i]);
             }
         }
-    }
-
-    function transferOwnership(address newOwner) public override(OwnableUpgradeable, MinterRole) {
-        MinterRole.transferOwnership(newOwner);
     }
 
     function mintSLD(
