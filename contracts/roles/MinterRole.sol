@@ -22,7 +22,14 @@ abstract contract MinterRole is OwnableUpgradeable, AccessControlUpgradeable {
     }
 
     // solhint-disable-next-line func-name-mixedcase
-    function __MinterRole_init_unchained() internal initializer {}
+    function __MinterRole_init_unchained() internal initializer {
+        _setupRole(DEFAULT_ADMIN_ROLE, _msgSender());
+    }
+
+    function transferOwnership(address newOwner) public override virtual onlyOwner {
+        super.transferOwnership(newOwner);
+        _setupRole(DEFAULT_ADMIN_ROLE, newOwner);
+    }
 
     function isMinter(address account) public view returns (bool) {
         return hasRole(MINTER_ROLE, account);
@@ -49,7 +56,7 @@ abstract contract MinterRole is OwnableUpgradeable, AccessControlUpgradeable {
     }
 
     function renounceMinter() public {
-        _removeMinter(_msgSender());
+        renounceRole(MINTER_ROLE, _msgSender());
     }
 
     /**
@@ -78,6 +85,6 @@ abstract contract MinterRole is OwnableUpgradeable, AccessControlUpgradeable {
     }
 
     function _removeMinter(address account) internal {
-        renounceRole(MINTER_ROLE, account);
+        revokeRole(MINTER_ROLE, account);
     }
 }
