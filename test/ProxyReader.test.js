@@ -1,17 +1,14 @@
 const { ethers } = require('hardhat');
 const { expect } = require('chai');
 
-const { ZERO_ADDRESS } = require('./helpers/constants');
+const { ZERO_ADDRESS, TLD } = require('./helpers/constants');
 
-const { utils, BigNumber } = ethers;
+const { utils } = ethers;
 
 describe('ProxyReader', () => {
   const domainName = 'test_42';
   const keys = ['test.key1', 'test.key2'];
   const values = ['test.value1', 'test.value2'];
-
-  const cryptoRoot = BigNumber.from('0x0f4a10a4f46c288cea365fcf45cccf0e9d901b945b9829ccdb54c10dc3cb7a6f');
-  const walletRoot = BigNumber.from('0x1e3f482b3363eb4710dae2cb2183128e272eafbe137f686851c1caea32502230');
 
   let UNSRegistry, CNSRegistry, Resolver, MintingController, ProxyReader;
   let unsRegistry, cnsRegistry, resolver, mintingController, proxy;
@@ -41,14 +38,14 @@ describe('ProxyReader', () => {
     resolver = await Resolver.deploy(cnsRegistry.address, mintingController.address);
 
     // mint .wallet TLD
-    await unsRegistry.mint(coinbase.address, walletRoot, 'wallet');
+    await unsRegistry.mint(coinbase.address, TLD.WALLET, 'wallet');
 
     // mint .wallet
-    walletTokenId = await unsRegistry.childIdOf(walletRoot, domainName);
+    walletTokenId = await unsRegistry.childIdOf(TLD.WALLET, domainName);
     await unsRegistry.mint(coinbase.address, walletTokenId, domainName);
 
     // mint .crypto
-    cryptoTokenId = await unsRegistry.childIdOf(cryptoRoot, domainName);
+    cryptoTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, domainName);
     await mintingController.mintSLDWithResolver(coinbase.address, domainName, resolver.address);
 
     proxy = await ProxyReader.deploy(unsRegistry.address, cnsRegistry.address);
@@ -165,7 +162,7 @@ describe('ProxyReader', () => {
 
     describe('ownerOf', () => {
       it('should return empty owner for unknown domain', async () => {
-        const unknownTokenId = await unsRegistry.childIdOf(cryptoRoot, 'unknown');
+        const unknownTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'unknown');
         const owners = await proxy.callStatic.ownerOf(unknownTokenId);
         expect(owners).to.be.equal(ZERO_ADDRESS);
       });
@@ -226,8 +223,8 @@ describe('ProxyReader', () => {
 
     describe('childIdOf', () => {
       it('should return childIdOf of .wallet domain', async () => {
-        const proxyResult = await proxy.childIdOf(walletRoot, 'test');
-        const resolverResult = await unsRegistry.childIdOf(walletRoot, 'test');
+        const proxyResult = await proxy.childIdOf(TLD.WALLET, 'test');
+        const resolverResult = await unsRegistry.childIdOf(TLD.WALLET, 'test');
 
         expect(proxyResult).to.be.equal(resolverResult);
         expect(resolverResult).to.be
@@ -235,8 +232,8 @@ describe('ProxyReader', () => {
       });
 
       it('should return childIdOf of .crypto domain', async () => {
-        const proxyResult = await proxy.childIdOf(cryptoRoot, 'test');
-        const resolverResult = await cnsRegistry.childIdOf(cryptoRoot, 'test');
+        const proxyResult = await proxy.childIdOf(TLD.CRYPTO, 'test');
+        const resolverResult = await cnsRegistry.childIdOf(TLD.CRYPTO, 'test');
 
         expect(proxyResult).to.be.equal(resolverResult);
         expect(resolverResult).to.be
@@ -249,7 +246,7 @@ describe('ProxyReader', () => {
         const _domainName = 'hey_hoy_23bkkcbv';
         const account = accounts[7];
         await mintingController.mintSLD(account, _domainName);
-        const tokenId = await proxy.childIdOf(walletRoot, _domainName);
+        const tokenId = await proxy.childIdOf(TLD.WALLET, _domainName);
         await unsRegistry.mint(account, tokenId, _domainName);
 
         const proxyResult = await proxy.balanceOf(account);
@@ -265,20 +262,20 @@ describe('ProxyReader', () => {
       });
 
       it('should return false for unknown .wallet domain', async () => {
-        const unknownTokenId = await unsRegistry.childIdOf(walletRoot, 'unknown');
+        const unknownTokenId = await unsRegistry.childIdOf(TLD.WALLET, 'unknown');
 
         expect(await proxy.exists(unknownTokenId)).to.be.equal(false);
       });
 
       it('should return false for unknown .crypto domain', async () => {
-        const unknownTokenId = await cnsRegistry.childIdOf(cryptoRoot, 'unknown');
+        const unknownTokenId = await cnsRegistry.childIdOf(TLD.CRYPTO, 'unknown');
 
         expect(await proxy.exists(unknownTokenId)).to.be.equal(false);
       });
 
       it('should return true for .wallet domain', async () => {
         const _domainName = 'hey_hoy_97hds';
-        const walletTokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
+        const walletTokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
         await unsRegistry.mint(accounts[3], walletTokenId, _domainName);
 
         expect(await proxy.exists(walletTokenId)).to.be.equal(true);
@@ -286,7 +283,7 @@ describe('ProxyReader', () => {
 
       it('should return true for .crypto domain', async () => {
         const _domainName = 'hey_hoy_97hds';
-        const cryptoTokenId = await cnsRegistry.childIdOf(cryptoRoot, _domainName);
+        const cryptoTokenId = await cnsRegistry.childIdOf(TLD.CRYPTO, _domainName);
         await mintingController.mintSLD(accounts[3], _domainName);
 
         expect(await proxy.exists(cryptoTokenId)).to.be.equal(true);
@@ -295,7 +292,7 @@ describe('ProxyReader', () => {
       // the scenario is not possible in real setup
       it('should return true when both registries known domain', async () => {
         const _domainName = 'hey_hoy_74tbcvl';
-        const tokenId = await unsRegistry.childIdOf(cryptoRoot, _domainName);
+        const tokenId = await unsRegistry.childIdOf(TLD.CRYPTO, _domainName);
         await unsRegistry.mint(accounts[3], tokenId, _domainName);
         await mintingController.mintSLD(accounts[3], _domainName);
 
@@ -303,11 +300,11 @@ describe('ProxyReader', () => {
       });
 
       it('should return true for .crypto TLD', async () => {
-        expect(await proxy.exists(cryptoRoot)).to.be.equal(true);
+        expect(await proxy.exists(TLD.CRYPTO)).to.be.equal(true);
       });
 
       it('should return true for .wallet TLD', async () => {
-        expect(await proxy.exists(walletRoot)).to.be.equal(true);
+        expect(await proxy.exists(TLD.WALLET)).to.be.equal(true);
       });
     });
   });
@@ -344,6 +341,23 @@ describe('ProxyReader', () => {
 
         expect(proxyResult).to.be.equal(resolverResult);
         expect(resolverResult).to.be.equal('value12');
+      });
+
+      it('should resolve empty record value for .crypto domain when token not found', async () => {
+        const _tokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'test-sgh-q1');
+
+        const proxyResult = await proxy.get('get_key_134', _tokenId);
+
+        expect(proxyResult).to.be.equal('');
+      });
+
+      it('should resolve empty record value for .crypto domain when resolver not found', async () => {
+        const _tokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'test-sgh-q1');
+        await mintingController.mintSLD(coinbase.address, 'test-sgh-q1');
+
+        const proxyResult = await proxy.get('get_key_134', _tokenId);
+
+        expect(proxyResult).to.be.equal('');
       });
     });
 
@@ -396,6 +410,23 @@ describe('ProxyReader', () => {
         const result = await proxy.getMany(keys, cryptoTokenId);
         expect(result).to.be.eql(values);
       });
+
+      it('should resolve empty records value for .crypto domain when token not found', async () => {
+        const _tokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'test-sgh-q2');
+
+        const proxyResult = await proxy.getMany(keys, _tokenId);
+
+        expect(proxyResult).to.be.eql(['', '']);
+      });
+
+      it('should resolve empty records value for .crypto domain when resolver not found', async () => {
+        const _tokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'test-sgh-q2');
+        await mintingController.mintSLD(coinbase.address, 'test-sgh-q2');
+
+        const proxyResult = await proxy.getMany(keys, _tokenId);
+
+        expect(proxyResult).to.be.eql(['', '']);
+      });
     });
 
     describe('getByHash', () => {
@@ -419,6 +450,25 @@ describe('ProxyReader', () => {
 
         expect(proxyResult).to.be.eql(resolverResult);
         expect(resolverResult).to.be.eql(['get_key_0946', 'value4521']);
+      });
+
+      it('should resolve empty record value for .crypto domain when token not found', async () => {
+        const keyHash = utils.id('get_key_0946');
+        const _tokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'test-sgh-q3');
+
+        const proxyResult = await proxy.getByHash(keyHash, _tokenId);
+
+        expect(proxyResult).to.be.eql(['', '']);
+      });
+
+      it('should resolve empty record value for .crypto domain when resolver not found', async () => {
+        const keyHash = utils.id('get_key_0946');
+        const _tokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'test-sgh-q3');
+        await mintingController.mintSLD(coinbase.address, 'test-sgh-q3');
+
+        const proxyResult = await proxy.getByHash(keyHash, _tokenId);
+
+        expect(proxyResult).to.be.eql(['', '']);
       });
     });
 
@@ -454,6 +504,25 @@ describe('ProxyReader', () => {
         expect(proxyResult).to.be.eql(resolverResult);
         expect(resolverResult).to.be.eql([[key], [value]]);
       });
+
+      it('should resolve empty records value for .crypto domain when token not found', async () => {
+        const keyHash = utils.id(keys[0]);
+        const _tokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'test-sgh-q4');
+
+        const proxyResult = await proxy.getManyByHash([keyHash], _tokenId);
+
+        expect(proxyResult).to.be.eql([[''], ['']]);
+      });
+
+      it('should resolve empty records value for .crypto domain when resolver not found', async () => {
+        const keyHash = utils.id(keys[0]);
+        const _tokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'test-sgh-q5');
+        await mintingController.mintSLD(coinbase.address, 'test-sgh-q5');
+
+        const proxyResult = await proxy.getManyByHash([keyHash], _tokenId);
+
+        expect(proxyResult).to.be.eql([[''], ['']]);
+      });
     });
   });
 
@@ -476,7 +545,7 @@ describe('ProxyReader', () => {
       it('should return empty data for non-existing .wallet domain', async () => {
         // arrange
         const _domainName = 'hey_hoy_1037';
-        const _tokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
+        const _tokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
 
         // act
         const data = await proxy.callStatic.getData(keys, _tokenId);
@@ -488,7 +557,7 @@ describe('ProxyReader', () => {
       it('should return empty data for non-existing .crypto domain', async () => {
         // arrange
         const _domainName = 'hey_hoy_1037';
-        const _tokenId = await cnsRegistry.childIdOf(cryptoRoot, _domainName);
+        const _tokenId = await cnsRegistry.childIdOf(TLD.CRYPTO, _domainName);
 
         // act
         const data = await proxy.callStatic.getData(keys, _tokenId);
@@ -500,7 +569,7 @@ describe('ProxyReader', () => {
       it('should return data for .crypto domain', async () => {
         // arrange
         const _domainName = 'hey_hoy_121';
-        const _tokenId = await cnsRegistry.childIdOf(cryptoRoot, _domainName);
+        const _tokenId = await cnsRegistry.childIdOf(TLD.CRYPTO, _domainName);
         await mintingController.mintSLDWithResolver(coinbase.address, _domainName, resolver.address);
 
         // act
@@ -513,7 +582,7 @@ describe('ProxyReader', () => {
       it('should return data for .wallet domain', async () => {
         // arrange
         const _domainName = 'hey_hoy_121';
-        const _tokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
+        const _tokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
         await unsRegistry.mint(coinbase.address, _tokenId, _domainName);
 
         // act
@@ -534,8 +603,8 @@ describe('ProxyReader', () => {
       it('should return empty data for non-existing .crypto|.wallet domains', async () => {
         // arrange
         const _domainName = 'hey_hoy_1037';
-        const _walletTokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
-        const _cryptoTokenId = await unsRegistry.childIdOf(cryptoRoot, _domainName);
+        const _walletTokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
+        const _cryptoTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, _domainName);
 
         // act
         const data = await proxy.callStatic.getDataForMany(keys, [_walletTokenId, _cryptoTokenId]);
@@ -547,8 +616,8 @@ describe('ProxyReader', () => {
       it('should return data for multiple .crypto|.wallet domains', async () => {
         // arrange
         const _domainName = 'test_1291';
-        const _walletTokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
-        const _cryptoTokenId = await unsRegistry.childIdOf(cryptoRoot, _domainName);
+        const _walletTokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
+        const _cryptoTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, _domainName);
         await unsRegistry.mint(coinbase.address, _walletTokenId, _domainName);
         await mintingController.mintSLDWithResolver(coinbase.address, _domainName, resolver.address);
         for (let i = 0; i < keys.length; i++) {
@@ -569,7 +638,7 @@ describe('ProxyReader', () => {
 
       it('should return owners for multiple tokens (including unknown)', async () => {
         // arrange
-        const unknownTokenId = await unsRegistry.childIdOf(cryptoRoot, 'unknown');
+        const unknownTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'unknown');
 
         // act
         const data = await proxy.callStatic.getDataForMany([], [walletTokenId, unknownTokenId]);
@@ -588,7 +657,7 @@ describe('ProxyReader', () => {
         // arrange
         const hashes = keys.map(utils.id);
         const _domainName = 'hey_hoy_29224';
-        const _tokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
+        const _tokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
 
         // act
         const data = await proxy.callStatic.getDataByHash(hashes, _tokenId);
@@ -601,7 +670,7 @@ describe('ProxyReader', () => {
         // arrange
         const hashes = keys.map(utils.id);
         const _domainName = 'hey_hoy_29228';
-        const _tokenId = await cnsRegistry.childIdOf(cryptoRoot, _domainName);
+        const _tokenId = await cnsRegistry.childIdOf(TLD.CRYPTO, _domainName);
 
         // act
         const data = await proxy.callStatic.getDataByHash(hashes, _tokenId);
@@ -614,7 +683,7 @@ describe('ProxyReader', () => {
         // arrange
         const hashes = keys.map(utils.id);
         const _domainName = 'hey_hoy_292';
-        const _tokenId = await cnsRegistry.childIdOf(cryptoRoot, _domainName);
+        const _tokenId = await cnsRegistry.childIdOf(TLD.CRYPTO, _domainName);
         await mintingController.mintSLDWithResolver(coinbase.address, _domainName, resolver.address);
         for (let i = 0; i < keys.length; i++) {
           await resolver.set(keys[i], values[i], _tokenId);
@@ -636,7 +705,7 @@ describe('ProxyReader', () => {
         // arrange
         const hashes = keys.map(utils.id);
         const _domainName = 'hey_hoy_292';
-        const _tokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
+        const _tokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
         await unsRegistry.mint(coinbase.address, _tokenId, _domainName);
         for (let i = 0; i < keys.length; i++) {
           await unsRegistry.set(keys[i], values[i], _tokenId);
@@ -666,8 +735,8 @@ describe('ProxyReader', () => {
         // arrange
         const hashes = keys.map(utils.id);
         const _domainName = 'hey_hoy_1037';
-        const _walletTokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
-        const _cryptoTokenId = await unsRegistry.childIdOf(cryptoRoot, _domainName);
+        const _walletTokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
+        const _cryptoTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, _domainName);
 
         // act
         const data = await proxy.callStatic.getDataByHashForMany(hashes, [_walletTokenId, _cryptoTokenId]);
@@ -685,8 +754,8 @@ describe('ProxyReader', () => {
         // arrange
         const hashes = keys.map(utils.id);
         const _domainName = 'test_1082q';
-        const _walletTokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
-        const _cryptoTokenId = await unsRegistry.childIdOf(cryptoRoot, _domainName);
+        const _walletTokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
+        const _cryptoTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, _domainName);
         await unsRegistry.mint(coinbase.address, _walletTokenId, _domainName);
         await mintingController.mintSLDWithResolver(coinbase.address, _domainName, resolver.address);
 
@@ -709,7 +778,7 @@ describe('ProxyReader', () => {
 
       it('should return owners for multiple domains (including unknown)', async () => {
         // arrange
-        const unknownTokenId = await unsRegistry.childIdOf(cryptoRoot, 'unknown');
+        const unknownTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'unknown');
 
         // act
         const data = await proxy.callStatic.getDataByHashForMany([], [walletTokenId, unknownTokenId]);
@@ -726,7 +795,7 @@ describe('ProxyReader', () => {
 
     describe('ownerOfForMany', () => {
       it('should return empty owner for unknown domain', async () => {
-        const unknownTokenId = await unsRegistry.childIdOf(cryptoRoot, 'unknown');
+        const unknownTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'unknown');
         const owners = await proxy.callStatic.ownerOfForMany([unknownTokenId]);
         expect(owners).to.be.eql([ZERO_ADDRESS]);
       });
@@ -739,8 +808,8 @@ describe('ProxyReader', () => {
       it('should return owners for multiple .crypto|.wallet domains', async () => {
         // arrange
         const _domainName = 'test_125t';
-        const _walletTokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
-        const _cryptoTokenId = await unsRegistry.childIdOf(cryptoRoot, _domainName);
+        const _walletTokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
+        const _cryptoTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, _domainName);
         await unsRegistry.mint(accounts[0], _walletTokenId, _domainName);
         await mintingController.mintSLDWithResolver(coinbase.address, _domainName, resolver.address);
 
@@ -753,7 +822,7 @@ describe('ProxyReader', () => {
 
       it('should return owners for multiple domains (including unknown)', async () => {
         // arrange
-        const unknownTokenId = await unsRegistry.childIdOf(cryptoRoot, 'unknown');
+        const unknownTokenId = await unsRegistry.childIdOf(TLD.CRYPTO, 'unknown');
 
         // act
         const owners = await proxy.callStatic.ownerOfForMany([walletTokenId, unknownTokenId]);
@@ -771,14 +840,14 @@ describe('ProxyReader', () => {
     });
 
     it('should return error for unknown .wallet domain', async () => {
-      const unknownTokenId = await unsRegistry.childIdOf(walletRoot, 'unknown');
+      const unknownTokenId = await unsRegistry.childIdOf(TLD.WALLET, 'unknown');
 
       const address = await proxy.registryOf(unknownTokenId);
       expect(address).to.be.equal(ZERO_ADDRESS);
     });
 
     it('should return error for unknown .crypto domain', async () => {
-      const unknownTokenId = await cnsRegistry.childIdOf(cryptoRoot, 'unknown');
+      const unknownTokenId = await cnsRegistry.childIdOf(TLD.CRYPTO, 'unknown');
 
       const address = await proxy.registryOf(unknownTokenId);
       expect(address).to.be.equal(ZERO_ADDRESS);
@@ -786,7 +855,7 @@ describe('ProxyReader', () => {
 
     it('should return value for .wallet domain', async () => {
       const _domainName = 'hey_hoy_98hds';
-      const _walletTokenId = await unsRegistry.childIdOf(walletRoot, _domainName);
+      const _walletTokenId = await unsRegistry.childIdOf(TLD.WALLET, _domainName);
       await unsRegistry.mint(accounts[3], _walletTokenId, _domainName);
 
       const address = await proxy.registryOf(_walletTokenId);
@@ -795,7 +864,7 @@ describe('ProxyReader', () => {
 
     it('should return value for .crypto domain', async () => {
       const _domainName = 'hey_hoy_98hds';
-      const _cryptoTokenId = await cnsRegistry.childIdOf(cryptoRoot, _domainName);
+      const _cryptoTokenId = await cnsRegistry.childIdOf(TLD.CRYPTO, _domainName);
       await mintingController.mintSLD(accounts[3], _domainName);
 
       const address = await proxy.registryOf(_cryptoTokenId);
@@ -803,12 +872,12 @@ describe('ProxyReader', () => {
     });
 
     it('should return value for .crypto TLD', async () => {
-      const address = await proxy.registryOf(cryptoRoot);
+      const address = await proxy.registryOf(TLD.CRYPTO);
       expect(address).to.be.equal(cnsRegistry.address);
     });
 
     it('should return value for .wallet TLD', async () => {
-      const address = await proxy.registryOf(walletRoot);
+      const address = await proxy.registryOf(TLD.WALLET);
       expect(address).to.be.equal(unsRegistry.address);
     });
   });
