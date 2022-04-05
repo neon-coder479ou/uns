@@ -35,7 +35,7 @@ contract UNSRegistry is
 
     address internal _mintingManager;
 
-    mapping(address => uint256) private _reverses;
+    mapping(address => uint256) internal _reverses;
 
     modifier onlyApprovedOrOwner(uint256 tokenId) {
         require(_isApprovedOrOwner(_msgSender(), tokenId), 'Registry: SENDER_IS_NOT_APPROVED_OR_OWNER');
