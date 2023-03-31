@@ -5,6 +5,7 @@ pragma solidity ^0.8.0;
 
 import '@openzeppelin/contracts-upgradeable/token/ERC721/ERC721Upgradeable.sol';
 import '@openzeppelin/contracts-upgradeable/utils/StorageSlotUpgradeable.sol';
+import '@openzeppelin/contracts-upgradeable/utils/MulticallUpgradeable.sol';
 
 import './ChildRegistry.sol';
 import './cns/ICNSRegistry.sol';
@@ -26,10 +27,11 @@ contract UNSRegistry is
     UNSRegistryForwarder,
     RootRegistry,
     ChildRegistry,
+    MulticallUpgradeable,
     IUNSRegistry
 {
     string public constant NAME = 'UNS: Registry';
-    string public constant VERSION = '0.7.3';
+    string public constant VERSION = '0.8.0';
 
     string internal _prefix;
 
@@ -77,6 +79,7 @@ contract UNSRegistry is
         __UNSRegistryForwarder_init_unchained();
         __RootRegistry_init(rootChainManager);
         __ChildRegistry_init(childChainManager);
+        __Multicall_init_unchained();
     }
 
     /// ERC721 Metadata extension
