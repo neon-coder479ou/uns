@@ -13,6 +13,7 @@ import './RecordStorage.sol';
 import './RootRegistry.sol';
 import './metatx/ERC2771RegistryContext.sol';
 import './metatx/UNSRegistryForwarder.sol';
+import './utils/Multicall.sol';
 
 /**
  * @title UNSRegistry
@@ -26,10 +27,11 @@ contract UNSRegistry is
     UNSRegistryForwarder,
     RootRegistry,
     ChildRegistry,
+    Multicall,
     IUNSRegistry
 {
     string public constant NAME = 'UNS: Registry';
-    string public constant VERSION = '0.7.3';
+    string public constant VERSION = '0.8.0';
 
     string internal _prefix;
 
@@ -349,6 +351,16 @@ contract UNSRegistry is
      */
     function addProxyReader(address addr) external override onlyMintingManager {
         _proxyReaders[addr] = true;
+    }
+
+    function multicall(bytes[] calldata data) public override returns (bytes[] memory results) {
+        bytes[] memory _data = data;
+        if (isTrustedForwarder(msg.sender)) {
+            for (uint256 i = 0; i < data.length; i++) {
+                _data[i] = _buildData(_msgSender(), _msgToken(), data[i], '');
+            }
+        }
+        return super.multicall(_data);
     }
 
     /// Internal
