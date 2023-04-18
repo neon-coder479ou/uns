@@ -1127,6 +1127,19 @@ const _abi = [
     {
         inputs: [
             {
+                internalType: "uint256[]",
+                name: "tokenIds",
+                type: "uint256[]",
+            },
+        ],
+        name: "upgradeAll",
+        outputs: [],
+        stateMutability: "nonpayable",
+        type: "function",
+    },
+    {
+        inputs: [
+            {
                 internalType: "bytes",
                 name: "inputData",
                 type: "bytes",
