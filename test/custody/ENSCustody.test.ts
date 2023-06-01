@@ -1,7 +1,8 @@
-import { ethers } from 'hardhat';
+import { ethers, upgrades } from 'hardhat';
 import { expect } from 'chai';
 import { namehash } from 'ethers/lib/utils';
 import { sha3 } from 'web3-utils';
+import { BigNumber } from 'ethers';
 import {
   BaseRegistrarImplementation__factory,
   DummyOracle__factory,
@@ -16,9 +17,8 @@ import {
 } from '../../types';
 import { BUFFERED_REGISTRATION_COST, REGISTRATION_TIME, ZERO_ADDRESS, ZERO_WORD } from '../helpers/constants';
 
-const provider = ethers.provider;
-
 describe('ENSCustody', function () {
+  let provider;
   let ens;
   let resolver;
   let baseRegistrar;
@@ -72,23 +72,17 @@ describe('ENSCustody', function () {
     const commitment = await custody
       .connect(minter)
       .makeCommitment(name, registrantAddress, REGISTRATION_TIME, secret, resolver, [], false, 0, selfCustody);
-    let tx = await controller.commit(commitment);
-    const { timestamp } = await provider.getBlock(tx.blockNumber);
+    const commitTx = await controller.connect(minter).commit(commitment);
+    const { timestamp } = await provider.getBlock(commitTx.blockNumber);
     expect(await controller.commitments(commitment)).to.equal(timestamp);
 
     await provider.send('evm_increaseTime', [(await controller.minCommitmentAge()).toNumber()]);
 
-    // topup minter
-    const estimation = await custody
-      .connect(minter)
-      .estimateGas.register(name, registrantAddress, REGISTRATION_TIME, secret, resolver, [], false, 0, selfCustody);
-    await owner.sendTransaction({ to: minter.address, value: estimation.mul(120).div(100) });
-
     // register
-    tx = await custody
+    const registerTx = await custody
       .connect(minter)
       .register(name, registrantAddress, REGISTRATION_TIME, secret, resolver, [], false, 0, selfCustody, txOptions);
-    return tx;
+    return [commitTx, registerTx];
   }
 
   async function topupCustody (name) {
@@ -96,6 +90,16 @@ describe('ENSCustody', function () {
     const price = base.add(premium);
     await owner.sendTransaction({ to: custody.address, value: price });
     return price;
+  }
+
+  async function assertGasSpent (address, prevBalance, txs) {
+    let spent = BigNumber.from(0);
+    for (const tx of txs) {
+      const receipt = await provider.getTransactionReceipt(tx.hash);
+      const gasFee = receipt.gasUsed.mul(tx.gasPrice);
+      spent = spent.add(gasFee);
+    }
+    expect(await provider.getBalance(address)).to.equal(prevBalance.sub(spent));
   }
 
   async function assertOwnership (name, owner, selfCustody = false) {
@@ -115,11 +119,11 @@ describe('ENSCustody', function () {
   }
 
   before(async () => {
+    provider = ethers.provider;
     signers = await ethers.getSigners();
-    [owner, registrant] = signers;
+    [owner, registrant, minter] = signers;
     ownerAddress = await owner.getAddress();
     registrantAddress = await registrant.getAddress();
-    minter = new ethers.Wallet('0x' + '1'.repeat(64), provider);
 
     ens = await new ENSRegistry__factory(owner).deploy();
     baseRegistrar = await new BaseRegistrarImplementation__factory(owner).deploy(ens.address, namehash('eth'));
@@ -154,7 +158,7 @@ describe('ENSCustody', function () {
       reverseRegistrar.address,
     );
 
-    custody = await new ENSCustody__factory(owner).deploy(controller.address, nameWrapper.address);
+    custody = await upgrades.deployProxy(new ENSCustody__factory(owner), [controller.address, nameWrapper.address]);
     await custody.addMinter(minter.address);
 
     erc1155 = await new ERC1155Mock__factory(owner).deploy('');
@@ -181,11 +185,24 @@ describe('ENSCustody', function () {
   });
 
   it('should register and park name', async () => {
-    const name = 'newname2';
+    const name = 'ts-ld91';
+    const price = await topupCustody(name);
+    const custodyBalance = await provider.getBalance(custody.address);
+    const minterBalance = await provider.getBalance(minter.address);
+
+    const txs = await registerAndParkName(name, minter, ZERO_ADDRESS, false);
+
+    await assertOwnership(name, registrantAddress);
+    expect(await provider.getBalance(custody.address)).to.equal(custodyBalance.sub(price));
+    await assertGasSpent(minter.address, minterBalance, txs);
+  });
+
+  it('should register and park name with resolver', async () => {
+    const name = 'ts-tw14';
     const price = await topupCustody(name);
 
     const balance = await provider.getBalance(custody.address);
-    await registerAndParkName(name, minter, ZERO_ADDRESS, false, { gasPrice: 1 });
+    await registerAndParkName(name, minter, resolver.address, false);
 
     await assertOwnership(name, registrantAddress);
     expect(await provider.getBalance(custody.address)).to.equal(balance.sub(price));
@@ -196,7 +213,7 @@ describe('ENSCustody', function () {
     const node = namehash(`${name}.eth`);
     await topupCustody(name);
 
-    await registerAndParkName(name, minter, ZERO_ADDRESS, false, { gasPrice: 1 });
+    await registerAndParkName(name, minter, ZERO_ADDRESS, false);
     await assertOwnership(name, registrantAddress);
 
     await custody.connect(registrant).safeTransfer(registrantAddress, node);
@@ -205,11 +222,11 @@ describe('ENSCustody', function () {
   });
 
   it('should allow transfer parked domain by owner only', async () => {
-    const name = 'ts-ww52';
+    const name = 'ts-wt52';
     const node = namehash(`${name}.eth`);
     await topupCustody(name);
 
-    await registerAndParkName(name, minter, ZERO_ADDRESS, false, { gasPrice: 1 });
+    await registerAndParkName(name, minter, ZERO_ADDRESS, false);
     await assertOwnership(name, registrantAddress);
 
     await expect(custody.safeTransfer(registrantAddress, node)).to.be.revertedWith('Unauthorised');
