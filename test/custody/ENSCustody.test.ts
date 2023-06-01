@@ -69,9 +69,17 @@ describe('ENSCustody', function () {
 
   async function registerAndParkName (name, minter, resolver = ZERO_ADDRESS, selfCustody = false, txOptions = {}) {
     // make commitment
-    const commitment = await custody
-      .connect(minter)
-      .makeCommitment(name, registrantAddress, REGISTRATION_TIME, secret, resolver, [], false, 0, selfCustody);
+    const commitment = await custody.makeCommitment(
+      name,
+      registrantAddress,
+      REGISTRATION_TIME,
+      secret,
+      resolver,
+      [],
+      false,
+      0,
+      selfCustody,
+    );
     const commitTx = await controller.connect(minter).commit(commitment);
     const { timestamp } = await provider.getBlock(commitTx.blockNumber);
     expect(await controller.commitments(commitment)).to.equal(timestamp);
