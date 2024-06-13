@@ -7,7 +7,7 @@ async function main () {
   console.log('Network:', network.name);
 
   const chainId: number = unwrap(network.config, 'chainId');
-  if (![137].includes(chainId)) {
+  if (![137, 80002].includes(chainId)) {
     throw new Error(`Unsupported network ${chainId}`);
   }
 
