@@ -14,6 +14,7 @@ async function main () {
       MintingController: { address: '0x0000000000000000000000000000000000000000' },
       URIPrefixController: { address: '0x0000000000000000000000000000000000000000' },
       Resolver: { address: '0x0000000000000000000000000000000000000000' },
+      RootChainManager: { address: '0x0000000000000000000000000000000000000000' },
     },
   });
 
